@@ -8,6 +8,8 @@ Directorate General of Health Services (DGHS), Bangladesh. Not an official gover
 | measles | dghs.gov.bd/pages/press-releases/ (from 2026-05-14) | divisions = total row = page-1 national figures, and the date and 24-hour period inside the PDF match |
 | dengue | dghs.gov.bd miscellaneous-infos list (from 2026-10-26) | divisions = page-1 total, repeated on the last page, and the date inside the PDF matches |
 
+| airquality | Open-Meteo air quality API (Copernicus CAMS global model, free, CC BY 4.0, non-commercial use) | all 8 cities have 240 consecutive hourly values in range, and the source's current hour is within 4 h of the fetch |
+
 A report that fails any check is listed under `held` with the reason. Nothing is estimated,
 filled in or carried over from another day.
 
@@ -42,3 +44,7 @@ and a test. If the data is not "national total plus 8 divisions", extend the web
 
 Raise `PARSER_VERSION` in that source and run the workflow with a larger `pages` value, so
 older reports are read again.
+
+## Air quality
+
+`python -m public_alerts.airquality --out ../alerts-data` writes `airquality.json` (model estimates, not monitor readings; about 45 km grid; last 7 days + next 3 days, hourly). `.github/workflows/air-quality.yml` runs it every hour. A failed or implausible fetch keeps the old numbers and only changes `status`.

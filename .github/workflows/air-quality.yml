@@ -1,0 +1,63 @@
+name: Update air quality data
+
+# Reads the free Open-Meteo air quality feed (Copernicus CAMS model) and writes airquality.json
+# to the "alerts-data" branch. The website reads that branch. Separate from the DGHS job.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # GitHub starts scheduled jobs late and skips some, so ask every hour.
+    - cron: "17 * * * *"
+
+concurrency:
+  group: air-quality
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          ref: alerts-data
+          path: alerts-data
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: public_alerts/requirements.txt
+
+      - run: python -m pip install -r public_alerts/requirements.txt
+
+      - name: Test the checks
+        run: python -m unittest public_alerts.tests.test_airquality
+
+      - name: Fetch and check the numbers
+        id: fetch
+        continue-on-error: true
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m public_alerts.airquality --out alerts-data
+
+      - name: Publish data
+        working-directory: alerts-data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- airquality.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update air quality data"
+          git push || { git pull --rebase && git push; }
+
+      - name: Report a failed fetch
+        if: steps.fetch.outcome == 'failure'
+        run: |
+          echo "::error::The fetch failed. The website keeps the last checked data and shows a warning."
+          exit 1
