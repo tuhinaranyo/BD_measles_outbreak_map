@@ -15,7 +15,9 @@ from ..common import Document, Held, ascii_digits, check_sums, division_table, n
 ID = "measles"
 PARSER_VERSION = 2
 LISTING_URL = "https://dghs.gov.bd/pages/press-releases/"
-KEYWORDS = ("হাম",)
+# Since 4 Dec 2026 DGHS titles the daily release just "প্রেস রিলিজ (date)", without "হাম".
+# parse() holds any listed PDF that is not about measles.
+KEYWORDS = ("হাম", "প্রেস রিলিজ")
 # Earlier releases used a different table layout.
 START_DATE = "2026-05-14"
 
@@ -48,8 +50,8 @@ def _check_date(doc: Document, listed: str) -> None:
 
     header = None
     for line in lines[:16]:
-        # "26 নভেম্বর ২০২৬", also written "18অক্টোবর 2026" or "1লা সেপ্টেম্বর 2026".
-        header = re.match(r"^\s*(\d{1,2})(?:লা|ই|রা|ঠা)?\s*([ঀ-৿]+)\s+(20\d{2})\s*$", line)
+        # "26 নভেম্বর ২০২৬" or "4 ডিসেম্বর,2026", also written "18অক্টোবর 2026" or "1লা সেপ্টেম্বর 2026".
+        header = re.match(r"^\s*(\d{1,2})(?:লা|ই|রা|ঠা)?\s*([ঀ-৿]+)[\s,]+(20\d{2})\s*$", line)
         if header:
             break
     if not header:
@@ -88,6 +90,8 @@ def _check_page_one(doc: Document, total: list[int]) -> None:
 
 
 def parse(doc: Document, listed: str) -> dict:
+    if nfd("হাম") not in nfd(doc.texts[0]):
+        raise Held("this release is not about measles")
     _check_date(doc, listed)
     divisions, total = division_table(doc, len(FIELDS), pages=(1, 2, 0))
     check_sums(divisions, total, FIELDS)

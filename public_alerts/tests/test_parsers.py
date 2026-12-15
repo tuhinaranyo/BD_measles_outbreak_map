@@ -37,6 +37,23 @@ class Measles(unittest.TestCase):
         self.assertEqual(total["confirmed_total"], 26476)
         self.assertEqual(result["divisions"]["mymensingh"][0], 56)
 
+    def test_release_on_another_topic_is_held(self):
+        other = copy.deepcopy(self.doc)
+        other.texts[0] = other.texts[0].replace("হাম", "ডেঙ্গু")
+        with self.assertRaises(Held):
+            measles.parse(other, "2026-11-26")
+
+    def test_generic_press_release_title_is_listed(self):
+        html = '<tr><td>১</td><td><a href="/pages/press-releases/x">প্রেস রিলিজ (১৩/১২/২০২৬)</a></td></tr>'
+        rows = parse_listing(html, measles.KEYWORDS)
+        self.assertEqual([r.date for r in rows], ["2026-12-13"])
+
+    def test_date_with_comma_before_year(self):
+        doc = copy.deepcopy(self.doc)
+        doc.texts[0] = doc.texts[0].replace("26 নভেম্বর ২০২৬", "26 নভেম্বর,২০২৬")
+        self.assertNotEqual(doc.texts[0], self.doc.texts[0])
+        measles.parse(doc, "2026-11-26")
+
     def test_missing_division_is_held(self):
         broken = edit(self.doc, 1, "মনস", lambda table, row: table.remove(row))
         with self.assertRaises(Held):
